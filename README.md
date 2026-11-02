@@ -664,6 +664,13 @@ builds (e.g., QA, release candidates).
 | Secret       | Purpose                    |
 |--------------|----------------------------|
 | `EXPO_TOKEN` | Expo EAS token for builds. |
+| `GPR_TOKEN` | Required GitHub Packages read token for private dependencies. |
+| `GPR_USER` | Optional GitHub Packages username (accepted for caller compatibility). |
+
+The dependency-install step exposes `GPR_TOKEN` through its environment so the caller repository's `.npmrc` can
+resolve `${GPR_TOKEN}`. A project `.npmrc` takes precedence over the generated user configuration; selecting
+`NPM_CONFIG_USERCONFIG` alone does not override that project file. EAS remote dependency installation separately uses
+its configured environment token. Never print or upload tokenized npm configuration files.
 
 **Jobs**
 

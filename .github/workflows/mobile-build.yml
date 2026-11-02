@@ -106,6 +106,7 @@ jobs:
         run: npm ci
         env:
           NPM_CONFIG_USERCONFIG: ./.npmrc.ci
+          GPR_TOKEN: ${{ secrets.GPR_TOKEN }}
 
       - name: Verify build inputs
         shell: bash
