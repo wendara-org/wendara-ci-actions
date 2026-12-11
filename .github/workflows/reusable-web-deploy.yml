@@ -11,17 +11,30 @@ on:
         description: "Exact released version without the v prefix"
         required: true
         type: string
+      application:
+        description: "Runtime contract (landing or web)"
+        required: false
+        default: "landing"
+        type: string
       legal-api-base-url:
-        description: "Public HTTPS API origin selected by the caller"
-        required: true
+        description: "Public HTTPS API origin for Landing"
+        required: false
+        type: string
+      api-base-url:
+        description: "Public HTTPS API origin for Web"
+        required: false
+        type: string
+      google-web-client-id:
+        description: "Public Google OAuth Web client ID for Web"
+        required: false
         type: string
       worker-name:
         description: "Cloudflare Worker name selected by the caller"
         required: true
         type: string
       hostname:
-        description: "Cloudflare custom hostname selected by the caller"
-        required: true
+        description: "Custom hostname to provision; required for Landing"
+        required: false
         type: string
       cloudflare-account-id:
         description: "Cloudflare account ID selected by the caller"
@@ -125,6 +138,9 @@ jobs:
               raise SystemExit('Release package checksum mismatch')
           with tarfile.open(package) as archive:
               for member in archive.getmembers():
+                  path = pathlib.PurePosixPath(member.name)
+                  if path.is_absolute() or '..' in path.parts:
+                      raise SystemExit('Release package contains an invalid path')
                   if not (member.isfile() or member.isdir()):
                       raise SystemExit('Release package must contain only regular files and directories')
               archive.extractall('.web-dist', filter='data')
@@ -134,7 +150,10 @@ jobs:
         shell: bash
         env:
           TARGET_ENVIRONMENT: ${{ inputs.target-environment }}
+          WEB_APPLICATION: ${{ inputs.application }}
           LEGAL_API_BASE_URL: ${{ inputs.legal-api-base-url }}
+          API_BASE_URL: ${{ inputs.api-base-url }}
+          GOOGLE_WEB_CLIENT_ID: ${{ inputs.google-web-client-id }}
           WEB_WORKER_NAME: ${{ inputs.worker-name }}
           WEB_HOSTNAME: ${{ inputs.hostname }}
         run: node .wendara-ci-actions/scripts/web/prepare-static-deployment.mjs .web-dist .web-wrangler.json
@@ -144,9 +163,11 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ inputs.cloudflare-account-id }}
+          wranglerVersion: ${{ inputs.application == 'web' && '4.173.1' || '' }}
           command: deploy --config .web-wrangler.json
 
       - name: Check published configuration and legal route
+        if: inputs.application == 'landing'
         shell: bash
         env:
           WEB_HOSTNAME: ${{ inputs.hostname }}

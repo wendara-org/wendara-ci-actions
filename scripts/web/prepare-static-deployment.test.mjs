@@ -66,7 +66,12 @@ test("configuration-only publication changes the API without changing compiled a
   assert.deepEqual(readFileSync(join(f.dist, "app.js")), application);
   const config = JSON.parse(readFileSync(f.config));
   assert.equal(config.assets.not_found_handling, "single-page-application");
+  assert.equal(config.compatibility_date, "2026-10-14");
   assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  assert.deepEqual(config.routes, [
+    { pattern: "wendara.example", custom_domain: true },
+  ]);
 });
 
 test("DEV is excluded from indexing", (t) => {
@@ -110,4 +115,34 @@ test("older releases without the runtime contract cannot be reconfigured silentl
     JSON.stringify({ version: 2 }),
   );
   assert.notEqual(f.run().status, 0);
+});
+
+test("Web injects its API and Google client while preserving dashboard-managed routes", (t) => {
+  const f = fixture(t);
+  const runtimePath = join(f.dist, "runtime-config.json");
+  rmSync(join(f.dist, "runtime"), { recursive: true });
+  rmSync(join(f.dist, "_headers"));
+  writeFileSync(runtimePath, JSON.stringify({ apiClientId: "web" }));
+  const env = {
+    WEB_APPLICATION: "web",
+    TARGET_ENVIRONMENT: "dev",
+    WEB_WORKER_NAME: "wendara-web-dev",
+    WEB_HOSTNAME: "",
+    API_BASE_URL: "https://dev-api.example",
+    GOOGLE_WEB_CLIENT_ID: "test.apps.googleusercontent.com",
+  };
+  const result = f.run(env);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(runtimePath)), {
+    apiBaseUrl: env.API_BASE_URL,
+    apiClientId: "web",
+    googleWebClientId: env.GOOGLE_WEB_CLIENT_ID,
+  });
+  const config = JSON.parse(readFileSync(f.config));
+  assert.equal(config.name, env.WEB_WORKER_NAME);
+  assert.equal(config.compatibility_date, "2026-11-20");
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  assert.equal(config.routes, undefined);
+  assert.notEqual(f.run({ ...env, GOOGLE_WEB_CLIENT_ID: "" }).status, 0);
 });

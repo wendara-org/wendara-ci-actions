@@ -476,18 +476,21 @@ jobs:
 
 ### Static Web Deploy (`reusable-web-deploy.yml`)
 
-Publishes an existing landing package to Cloudflare Workers Static Assets. It performs no application compilation or
-semantic-release. This workflow currently requires Wendara Landing's version-1 runtime-config and `_headers` contract;
-it is not a universal adapter for arbitrary web applications.
+Publishes existing Wendara Landing and Wendara Web releases to Cloudflare Workers Static Assets. The separate CI
+workflow builds and publishes the release. Deployment checks the artifact, writes the application runtime
+configuration, and uploads the static files.
 
 | Input | Required | Purpose |
 |---|---|---|
 | `target-environment` | yes | `dev` or `prod` target; no GitHub Environment dependency |
 | `version` | yes | Exact version without `v`; DEV requires `-develop.N`, PROD requires stable |
 | `artifact-name` | no | Current-run artifact; otherwise download retained GitHub release assets |
-| `legal-api-base-url` | yes | Selected public HTTPS API origin |
+| `application` | no | Runtime contract. Defaults to `landing`. Use `web` for the patient portal. |
+| `legal-api-base-url` | Landing | Selected public HTTPS API origin for Landing |
+| `api-base-url` | Web | Selected public HTTPS API origin for Web |
+| `google-web-client-id` | Web | Selected public Google OAuth client ID for Web |
 | `worker-name` | yes | Selected Cloudflare Worker name |
-| `hostname` | yes | Selected custom domain |
+| `hostname` | Landing | Custom domain managed by the deployment when supplied |
 | `cloudflare-account-id` | yes | Cloudflare account ID |
 
 GitHub Free private repositories use **caller repository** Actions variables/secrets, not GitHub Environments or
@@ -499,6 +502,10 @@ Private Free repositories cannot use environment or organization variables/secre
 [GitHub environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
 and [variable availability](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables).
 
+Web passes `DEV_API_BASE_URL` or `PROD_API_BASE_URL` and the matching `DEV_GOOGLE_WEB_CLIENT_ID` or
+`PROD_GOOGLE_WEB_CLIENT_ID`. Omit `hostname` when the domain is already attached to the Worker in Cloudflare.
+This allows publication with an Editor token scoped to that Worker.
+
 Optional `CI_ACTIONS_READ_TOKEN` is a repository secret with read-only contents access to the shared helper repo.
 If ci-actions is private, also enable reusable-workflow access from organization repositories under its Actions
 settings. That access does not expand the caller's `GITHUB_TOKEN` to clone another private repo. If ci-actions is
@@ -507,11 +514,11 @@ New external dependency: the official
 [`cloudflare/wrangler-action@v4`](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
 
 Deployment validates the target/version, checks the release exists and is not a draft, verifies the checksum,
-safely extracts regular files, rejects forbidden public files, and writes `runtime/landing-config.json` from the
-selected API input. It serves SPA legal routes, excludes DEV from indexing, and checks the deployed config and
-legal shell. These HTTP checks do not replace browser CORS, legal-content, and locale acceptance tests. A failed
-post-deploy check reports failure; it does not automatically revert Cloudflare. Re-publish the retained previous
-version for rollback, using the target's current configured API URL.
+safely extracts regular files, and rejects forbidden public files. Landing writes `runtime/landing-config.json`,
+excludes DEV from indexing, and checks the deployed configuration and legal shell. Web writes `runtime-config.json`
+with the API origin, registered client `web`, and Google client ID. Verify Web in a browser with access to
+the environment, including sign-in and session refresh. Re-publish a retained previous version for rollback,
+using the target's current runtime settings.
 
 To update an API URL without a release, change the target repository variable (`DEV_LEGAL_API_BASE_URL` or `PROD_LEGAL_API_BASE_URL`) and manually publish the **currently deployed
 version** through the caller workflow. Compiled JS/CSS stay unchanged. Cloudflare receives a new hosting deployment
