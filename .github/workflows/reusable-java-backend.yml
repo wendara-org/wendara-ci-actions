@@ -48,6 +48,18 @@ name: Reusable Java Backend CI
 on:
   workflow_call:
     inputs:
+      image-build-mode:
+        description: "Image build and publication mode: jib or aot"
+        type: string
+        default: "jib"
+      java-version:
+        description: "Temurin Java version"
+        type: string
+        default: "21"
+      ci-actions-ref:
+        description: "Revision of shared workflow scripts"
+        type: string
+        default: "main"
       release-channel:
         description: "Which channel is being built (develop or main)"
         required: true
@@ -97,6 +109,12 @@ jobs:
     name: Quality checks (Checkstyle/PMD/SpotBugs)
     runs-on: ubuntu-24.04
     steps:
+      - name: Validate image build mode
+        if: ${{ inputs.image-build-mode != 'jib' && inputs.image-build-mode != 'aot' }}
+        run: |
+          echo "Unsupported image-build-mode. Use jib or aot." >&2
+          exit 1
+
       - name: Checkout backend
         uses: actions/checkout@v6
         with: { fetch-depth: 1 }
@@ -106,7 +124,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod +x .wendara-ci-actions/scripts/*.sh .wendara-ci-actions/scripts/java/*.sh
@@ -115,7 +133,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ inputs.java-version }}
           cache: gradle
           cache-dependency-path: |
             code/**/*.gradle*
@@ -163,7 +181,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod +x .wendara-ci-actions/scripts/*.sh .wendara-ci-actions/scripts/java/*.sh
@@ -172,7 +190,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ inputs.java-version }}
           cache: gradle
           cache-dependency-path: |
             code/**/*.gradle*
@@ -233,7 +251,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod +x .wendara-ci-actions/scripts/*.sh .wendara-ci-actions/scripts/java/*.sh
@@ -242,7 +260,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ inputs.java-version }}
           cache: gradle
           cache-dependency-path: |
             code/**/*.gradle*
@@ -322,7 +340,19 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
+
+      - name: Set up Java for AOT image verification
+        if: ${{ inputs.image-build-mode == 'aot' }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+
+      - name: Build AOT image before semantic-release
+        if: ${{ inputs.image-build-mode == 'aot' }}
+        working-directory: code
+        run: ./gradlew :boot:aotDockerBuild --no-daemon --no-configuration-cache -PreleaseVersion=ci-aot
 
       - name: Set up Node
         uses: actions/setup-node@v6
@@ -420,7 +450,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod +x .wendara-ci-actions/scripts/*.sh .wendara-ci-actions/scripts/java/*.sh
@@ -429,7 +459,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ inputs.java-version }}
 
       - name: Configure Gradle credentials (GitHub Packages via PAT)
         shell: bash
@@ -476,7 +506,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build and push AOT image with Gradle
+        if: ${{ inputs.image-build-mode == 'aot' }}
+        working-directory: code
+        shell: bash
+        env:
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          IMAGE_VERSION: ${{ needs.release.outputs.released_version || steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./gradlew :boot:aotPublish --no-daemon --no-configuration-cache \
+            "-PimageRepository=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${PACKAGE_NAME}" \
+            "-PreleaseVersion=${IMAGE_VERSION}"
+
       - name: Build & push with Jib
+        if: ${{ inputs.image-build-mode == 'jib' }}
         working-directory: code
         run: ./gradlew jib --no-daemon --no-configuration-cache -PreleaseVersion="${{ needs.release.outputs.released_version || steps.ver.outputs.version }}"
 
@@ -495,7 +539,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod +x .wendara-ci-actions/scripts/*.sh .wendara-ci-actions/scripts/java/*.sh
@@ -542,7 +586,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -666,7 +710,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ inputs.java-version }}
 
       - name: Run OWASP Dependency Check
         uses: dependency-check/Dependency-Check_Action@v3.1.2
@@ -685,7 +729,7 @@ jobs:
   summary:
     name: Pipeline Summary
     runs-on: ubuntu-24.04
-    needs: [ docker, clean-snapshots, sync-pr, owasp-check ]
+    needs: [ release, docker, clean-snapshots, sync-pr, owasp-check ]
     if: always()
     steps:
       - name: Print summary
