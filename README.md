@@ -235,28 +235,32 @@ jobs:
 
 ### Java Backend (`reusable-java-backend.yml`)
 
-End‑to‑end CI pipeline for Java 21 + Gradle + Spring Boot with quality checks, image publishing, sync PR, and a final
-pipeline summary.
+End-to-end CI for Java, Gradle and Spring Boot. Java defaults to 21 and image publishing defaults to Jib.
+Consumers can opt into Java 25 and AOT publishing.
 
 **What it does**
 
 1. Runs Java quality gates (static): `checkstyle`, `pmd` and `spotbugs`.
 2. Executes **unit tests** + **coverage** and generates **Jacoco Coverage Report**.
 3. **integration tests** brings up Docker Compose, runs ITs, and tears down.
-4. Uses **semantic-release** to resolve the version and auto-tag commits.
-5. Builds and pushes a **Docker image** using **Jib**, versioned with the release.
-6. On `develop`: keeps **SNAPSHOT** Docker images.
-7. On `main`: publishes **stable** Docker images and creates a **sync PR** to `develop`.
-8. Runs an **OWASP Dependency Check** on `main` after release.
-9. Cleans up old GHCR **snapshot** images to save space.
-10. Prints a **pipeline summary** at the end of the workflow (only on release builds).
+4. For AOT mode, builds a local verification image after quality and tests, before semantic-release on pushes to `develop` or `main`. PRs and manual CI runs do not build the AOT image.
+5. Uses **semantic-release** to resolve the version and auto-tag commits.
+6. Builds and pushes a **Docker image** with the released version using Jib by default or Gradle AOT publishing when selected.
+7. On `develop`: keeps **SNAPSHOT** Docker images.
+8. On `main`: publishes **stable** Docker images and creates a **sync PR** to `develop`.
+9. Runs an **OWASP Dependency Check** on `main` after release.
+10. Cleans up old GHCR **snapshot** images to save space.
+11. Prints a **pipeline summary** at the end of the workflow (only on release builds).
 
 The quality gate job is now kept separate from unit and integration tests, so the three can run in parallel and only join again at `release`.
 
 **Inputs**
 
-| Name              | Type   | Required | Description                                                                |
-|-------------------|--------|----------|----------------------------------------------------------------------------|
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `java-version` | string | no | Temurin version, default `21`. |
+| `image-build-mode` | string | no | `jib` (default) or `aot`. AOT invokes `:boot:aotDockerBuild` for verification and `:boot:aotPublish` for publication. |
+| `ci-actions-ref` | string | no | Revision of shared scripts, default `main`. |
 | `release-channel` | string | ✅        | `develop` or `main`. Controls version flavor, Docker publishing, and sync. |
 | `package-name`    | string | ✅        | GHCR package name (e.g. `wendara-backend`). Used for Docker and cleanup.   |
 
@@ -265,6 +269,7 @@ The quality gate job is now kept separate from unit and integration tests, so th
 | Secret         | Purpose                                             |
 |----------------|-----------------------------------------------------|
 | `GITHUB_TOKEN` | Used for semantic-release, GHCR push, and sync PRs. |
+| `GPR_USER`, `GPR_TOKEN` | GitHub Packages credentials for Gradle dependencies. |
 
 **Outputs (`workflow_call`)**
 
@@ -301,20 +306,26 @@ on:
   push:
     branches: [ develop, main ]
   pull_request:
-    branches: [ develop, main ]
   workflow_dispatch:
 
 permissions:
   contents: write
   packages: write
   pull-requests: write
+  issues: write
 
 jobs:
   backend:
     uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-java-backend.yml@main
     with:
-      release-channel: ${{ github.ref_name }}
+      java-version: "25"
+      image-build-mode: aot
+      ci-actions-ref: main
+      release-channel: ${{ github.event_name == 'push' && github.ref_name || '' }}
       package-name: wendara-backend
+    secrets:
+      GPR_USER: ${{ secrets.GPR_USER }}
+      GPR_TOKEN: ${{ secrets.GPR_TOKEN }}
 ```
 
 ### Backend Deploy (`reusable-backend-deploy.yml`)
@@ -375,7 +386,10 @@ jobs:
   backend_ci:
     uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-java-backend.yml@main
     with:
-      release-channel: ${{ github.ref_name }}
+      java-version: "25"
+      image-build-mode: aot
+      ci-actions-ref: main
+      release-channel: ${{ github.event_name == 'push' && github.ref_name || '' }}
       package-name: wendara-backend
     secrets:
       GPR_USER: ${{ secrets.GPR_USER }}

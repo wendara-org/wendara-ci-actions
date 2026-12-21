@@ -39,6 +39,18 @@ name: Reusable Manual Post Release
 on:
   workflow_call:
     inputs:
+      image-build-mode:
+        description: "Image build and publication mode: jib or aot"
+        type: string
+        default: "jib"
+      java-version:
+        description: "Temurin Java version"
+        type: string
+        default: "21"
+      ci-actions-ref:
+        description: "Revision of shared workflow scripts"
+        type: string
+        default: "main"
       channel:
         description: "Target channel to finalize post-release steps (develop or main)"
         type: string
@@ -58,6 +70,19 @@ on:
 
   workflow_dispatch:
     inputs:
+      image-build-mode:
+        description: "Image build and publication mode"
+        type: choice
+        options: [jib, aot]
+        default: jib
+      java-version:
+        description: "Temurin Java version"
+        type: string
+        default: "21"
+      ci-actions-ref:
+        description: "Revision of shared workflow scripts"
+        type: string
+        default: "main"
       channel:
         description: "Target channel to finalize post-release steps (develop or main)"
         type: choice
@@ -91,6 +116,12 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}  # Expose VERSION to downstream jobs
     steps:
+      - name: Validate image build mode
+        if: ${{ inputs.image-build-mode != 'jib' && inputs.image-build-mode != 'aot' }}
+        run: |
+          echo "Unsupported image-build-mode. Use jib or aot." >&2
+          exit 1
+
       - name: Checkout backend
         uses: actions/checkout@v6
         with: { fetch-depth: 0 }
@@ -100,7 +131,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Verify requested channel matches current branch
         run: |
@@ -149,7 +180,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ inputs.java-version }}
 
       - name: Configure Gradle credentials (GitHub Packages via PAT)
         shell: bash
@@ -193,14 +224,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_TOKEN }}
 
+      - name: Build and push AOT image with Gradle
+        if: ${{ inputs.image-build-mode == 'aot' }}
+        working-directory: code
+        shell: bash
+        env:
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          IMAGE_VERSION: ${{ env.VERSION }}
+        run: |
+          set -euo pipefail
+          ./gradlew :boot:aotPublish --no-daemon --no-configuration-cache \
+            "-PimageRepository=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${PACKAGE_NAME}" \
+            "-PreleaseVersion=${IMAGE_VERSION}"
+
       - name: Build & push with Jib
+        if: ${{ inputs.image-build-mode == 'jib' }}
         working-directory: code
         run: ./gradlew jib --no-daemon --no-configuration-cache -PreleaseVersion="${VERSION}"
 
   clean-snapshots:
     name: Clean old GHCR snapshots (develop only)
     runs-on: ubuntu-24.04
-    needs: docker
+    needs: [ safety-gates, docker ]
     if: ${{ inputs.channel == 'develop' }}
     env:
       VERSION: ${{ needs.safety-gates.outputs.version }}
@@ -214,7 +259,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -238,7 +283,7 @@ jobs:
   sync-pr:
     name: Sync main → develop (main only)
     runs-on: ubuntu-24.04
-    needs: docker
+    needs: [ safety-gates, docker ]
     if: ${{ inputs.channel == 'main' }}
     permissions:
       contents: write        # required to push the sync branch
@@ -256,7 +301,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -299,7 +344,7 @@ jobs:
   summary:
     name: Post-release Summary
     runs-on: ubuntu-24.04
-    needs: [ docker, clean-snapshots, sync-pr ]
+    needs: [ safety-gates, docker, clean-snapshots, sync-pr ]
     if: always()
     steps:
       - name: Print summary
