@@ -935,9 +935,11 @@ env:
 
 ## Post‑release Sync (main → develop)
 
-After a successful stable publish on `main`, the web and backend workflows merge `main` into a branch based on
-`develop`. They open a PR for content changes and push directly to `develop` for history-only merges. Merge conflicts
-stop the job before either push. Mobile and API contracts retain the history-only `ours` strategy.
+After a stable backend release, `reusable-java-backend.yml` merges `main` into a branch based on `develop`.
+It opens a PR when the merge changes files, including the release changelog and Gradle version. If only the
+history changes, it pushes the merge directly to `develop`. Conflicts stop the job before either push.
+
+The mobile and API contract workflows use the history-only `ours` strategy.
 
 When a sync PR is needed, `chore` and `sync` are optional metadata in all four workflows. Existing labels are attached;
 missing labels or a failed label listing emit warnings and do not prevent PR creation. Existing PRs are reused.
