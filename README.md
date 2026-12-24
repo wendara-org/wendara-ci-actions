@@ -935,9 +935,9 @@ env:
 
 ## Post‑release Sync (main → develop)
 
-After a successful stable publish on `main`, sync follows each workflow's existing merge strategy. The web workflow
-merges actual main content and creates a PR for content changes; mobile, backend, and API contracts retain their
-history-only `ours` strategy and direct-push path. This label fix does not change those strategies.
+After a successful stable publish on `main`, the web and backend workflows merge `main` into a branch based on
+`develop`. They open a PR for content changes and push directly to `develop` for history-only merges. Merge conflicts
+stop the job before either push. Mobile and API contracts retain the history-only `ours` strategy.
 
 When a sync PR is needed, `chore` and `sync` are optional metadata in all four workflows. Existing labels are attached;
 missing labels or a failed label listing emit warnings and do not prevent PR creation. Existing PRs are reused.

@@ -623,10 +623,8 @@ jobs:
           # Start from develop tip
           git checkout -b "$SYNC_BRANCH" origin/develop
 
-          # Merge with 'ours' strategy to record main's tip without changing develop's content
-          git merge -s ours --no-ff origin/main -m "chore(sync): record main tip in develop history after v${{ steps.version.outputs.value }}"
+          git merge --no-ff origin/main -m "chore(sync): merge main into develop after v${{ steps.version.outputs.value }}"
 
-          # Check if tree actually changed compared to develop
           if git diff-tree --quiet origin/develop HEAD; then
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
           else
