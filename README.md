@@ -540,7 +540,7 @@ configuration, and uploads the static files.
 | `google-web-client-id` | Web | Selected public Google OAuth client ID for Web |
 | `web-push-enabled` | no | Web only. Set to `true` to enable delivery. Defaults to `false`. |
 | `web-push-public-key` | when enabled | Public VAPID key in base64url format |
-| `web-check-url` | when enabled | Public HTTPS Web origin for post-deployment checks |
+| `web-check-url` | when enabled | HTTPS Web origin validated before deployment and checked over HTTP in production |
 | `worker-name` | yes | Selected Cloudflare Worker name |
 | `hostname` | Landing | Custom domain managed by the deployment when supplied |
 | `cloudflare-account-id` | yes | Cloudflare account ID |
@@ -568,8 +568,9 @@ New external dependency: the official
 Deployment validates the target/version, checks the release exists and is not a draft, verifies the checksum,
 safely extracts regular files, and rejects forbidden public files. Landing writes `runtime/landing-config.json`,
 excludes DEV from indexing, and checks the deployed configuration and legal shell. Web writes `runtime-config.json`
-with the API origin, registered client `web`, Google client ID, and Web Push settings. When a Web origin is supplied,
-the workflow checks the published settings and the worker MIME type for releases that include the worker.
+with the API origin, registered client `web`, Google client ID, and Web Push settings. When a production Web origin
+is supplied, the workflow checks the published settings and the worker MIME type for releases that include the worker.
+DEV is protected by Cloudflare Access. Verify those settings and the worker in an authenticated browser.
 Verify Web in a browser with access to
 the environment, including sign-in and session refresh. Re-publish a retained previous version for rollback,
 using the target's current runtime settings.

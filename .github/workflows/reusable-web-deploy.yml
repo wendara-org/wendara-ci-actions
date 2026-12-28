@@ -198,7 +198,8 @@ jobs:
             "https://$WEB_HOSTNAME/legal/terms" -o /dev/null
 
       - name: Check published Web Push configuration
-        if: inputs.application == 'web' && inputs.web-check-url != ''
+        # DEV is behind Cloudflare Access. Verify it in an authenticated browser.
+        if: inputs.application == 'web' && inputs.target-environment == 'prod' && inputs.web-check-url != ''
         shell: bash
         env:
           WEB_CHECK_URL: ${{ inputs.web-check-url }}
