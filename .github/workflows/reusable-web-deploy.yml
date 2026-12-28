@@ -28,9 +28,23 @@ on:
         description: "Public Google OAuth Web client ID for Web"
         required: false
         type: string
+      web-push-enabled:
+        description: "Enable only after backend ownership verification and VAPID validation"
+        required: false
+        default: "false"
+        type: string
+      web-push-public-key:
+        description: "Public VAPID key for this environment"
+        required: false
+        default: ""
+        type: string
       worker-name:
         description: "Cloudflare Worker name selected by the caller"
         required: true
+        type: string
+      web-check-url:
+        description: "Published HTTPS origin used to verify Web deployment"
+        required: false
         type: string
       hostname:
         description: "Custom hostname to provision; required for Landing"
@@ -156,6 +170,9 @@ jobs:
           GOOGLE_WEB_CLIENT_ID: ${{ inputs.google-web-client-id }}
           WEB_WORKER_NAME: ${{ inputs.worker-name }}
           WEB_HOSTNAME: ${{ inputs.hostname }}
+          WEB_PUSH_ENABLED: ${{ inputs.web-push-enabled }}
+          WEB_PUSH_PUBLIC_KEY: ${{ inputs.web-push-public-key }}
+          WEB_CHECK_URL: ${{ inputs.web-check-url }}
         run: node .wendara-ci-actions/scripts/web/prepare-static-deployment.mjs .web-dist .web-wrangler.json
 
       - name: Publish prepared static assets
@@ -179,3 +196,28 @@ jobs:
           node -e 'const fs=require("fs"); const config=JSON.parse(fs.readFileSync(".web-runtime-check.json")); if(config.version!==1 || config.legalApiBaseUrl!==new URL(process.env.LEGAL_API_BASE_URL).origin) process.exit(1);'
           curl --fail --silent --show-error --retry 3 --retry-delay 2 \
             "https://$WEB_HOSTNAME/legal/terms" -o /dev/null
+
+      - name: Check published Web Push configuration
+        if: inputs.application == 'web' && inputs.web-check-url != ''
+        shell: bash
+        env:
+          WEB_CHECK_URL: ${{ inputs.web-check-url }}
+        run: |
+          set -euo pipefail
+          origin="${WEB_CHECK_URL%/}"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            -H 'Cache-Control: no-cache' "$origin/runtime-config.json?check=$GITHUB_RUN_ID" -o .web-runtime-check.json
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          const config = JSON.parse(readFileSync(".web-runtime-check.json", "utf8"));
+          const expected = JSON.parse(readFileSync(".web-dist/runtime-config.json", "utf8"));
+          if (config.webPushEnabled !== expected.webPushEnabled || config.webPushPublicKey !== expected.webPushPublicKey)
+            throw new Error("Published Web Push configuration does not match the deployment");
+          JS
+          if [[ ! -f .web-dist/push-worker.js ]]; then exit 0; fi
+          content_type=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            -H 'Cache-Control: no-cache' "$origin/push-worker.js?check=$GITHUB_RUN_ID" -o /dev/null -w '%{content_type}')
+          case "$(printf '%s' "$content_type" | tr '[:upper:]' '[:lower:]')" in
+            *javascript*|*ecmascript*) ;;
+            *) echo "Push worker is not served as JavaScript"; exit 1 ;;
+          esac

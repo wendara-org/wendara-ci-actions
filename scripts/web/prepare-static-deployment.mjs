@@ -1,4 +1,10 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve, join } from "node:path";
 
 const [distDirectory, configPath] = process.argv.slice(2);
@@ -10,6 +16,9 @@ const {
   GOOGLE_WEB_CLIENT_ID,
   WEB_WORKER_NAME,
   WEB_HOSTNAME,
+  WEB_PUSH_ENABLED = "false",
+  WEB_PUSH_PUBLIC_KEY = "",
+  WEB_CHECK_URL = "",
 } = process.env;
 
 if (
@@ -83,12 +92,48 @@ function validateFiles(directory) {
 }
 validateFiles(dist);
 
+function webPushConfiguration() {
+  if (!["true", "false"].includes(WEB_PUSH_ENABLED)) {
+    throw new Error("web-push-enabled must be true or false");
+  }
+  const enabled = WEB_PUSH_ENABLED === "true";
+  const key = WEB_PUSH_PUBLIC_KEY.trim();
+  if (enabled) {
+    const bytes = Buffer.from(key, "base64url");
+    if (
+      bytes.length !== 65 ||
+      bytes[0] !== 4 ||
+      bytes.toString("base64url") !== key
+    ) {
+      throw new Error(
+        "A valid public VAPID key is required to enable Web Push",
+      );
+    }
+    if (!existsSync(join(dist, "push-worker.js"))) {
+      throw new Error(
+        "The release must include push-worker.js to enable Web Push",
+      );
+    }
+  }
+  if (enabled || WEB_CHECK_URL) {
+    const url = new URL(WEB_CHECK_URL);
+    if (
+      url.protocol !== "https:" ||
+      ![url.origin, url.origin + "/"].includes(WEB_CHECK_URL)
+    ) {
+      throw new Error("A public HTTPS Web origin is required for verification");
+    }
+  }
+  return { webPushEnabled: enabled, webPushPublicKey: key };
+}
+
 const runtimeConfig = isLanding
   ? { version: 1, legalApiBaseUrl: api.origin }
   : {
       apiBaseUrl: api.origin,
       apiClientId: "web",
       googleWebClientId: GOOGLE_WEB_CLIENT_ID.trim(),
+      ...webPushConfiguration(),
     };
 
 if (isLanding) {

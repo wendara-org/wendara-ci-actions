@@ -34,6 +34,9 @@ function fixture(t) {
   const config = join(directory, "wrangler.json");
   const env = {
     ...process.env,
+    WEB_PUSH_ENABLED: "false",
+    WEB_PUSH_PUBLIC_KEY: "",
+    WEB_CHECK_URL: "",
     TARGET_ENVIRONMENT: "prod",
     LEGAL_API_BASE_URL: "https://api.example",
     WEB_WORKER_NAME: "wendara-landing",
@@ -117,7 +120,7 @@ test("older releases without the runtime contract cannot be reconfigured silentl
   assert.notEqual(f.run().status, 0);
 });
 
-test("Web injects its API and Google client while preserving dashboard-managed routes", (t) => {
+function webFixture(t) {
   const f = fixture(t);
   const runtimePath = join(f.dist, "runtime-config.json");
   rmSync(join(f.dist, "runtime"), { recursive: true });
@@ -131,12 +134,19 @@ test("Web injects its API and Google client while preserving dashboard-managed r
     API_BASE_URL: "https://dev-api.example",
     GOOGLE_WEB_CLIENT_ID: "test.apps.googleusercontent.com",
   };
+  return { ...f, env, runtimePath };
+}
+
+test("Web injects its API and Google client while preserving dashboard-managed routes", (t) => {
+  const { env, runtimePath, ...f } = webFixture(t);
   const result = f.run(env);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(readFileSync(runtimePath)), {
     apiBaseUrl: env.API_BASE_URL,
     apiClientId: "web",
     googleWebClientId: env.GOOGLE_WEB_CLIENT_ID,
+    webPushEnabled: false,
+    webPushPublicKey: "",
   });
   const config = JSON.parse(readFileSync(f.config));
   assert.equal(config.name, env.WEB_WORKER_NAME);
@@ -145,4 +155,48 @@ test("Web injects its API and Google client while preserving dashboard-managed r
   assert.equal(config.preview_urls, false);
   assert.equal(config.routes, undefined);
   assert.notEqual(f.run({ ...env, GOOGLE_WEB_CLIENT_ID: "" }).status, 0);
+});
+
+test("Web Push validates the release, key and origin before changing runtime configuration", (t) => {
+  const f = webFixture(t);
+  const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString(
+    "base64url",
+  );
+  const env = {
+    ...f.env,
+    WEB_PUSH_ENABLED: "true",
+    WEB_PUSH_PUBLIC_KEY: key,
+    WEB_CHECK_URL: "https://portal.example",
+  };
+  const initial = readFileSync(f.runtimePath);
+  assert.notEqual(f.run(env).status, 0);
+  writeFileSync(join(f.dist, "push-worker.js"), "");
+  for (const invalid of [
+    { WEB_PUSH_ENABLED: "yes" },
+    { WEB_PUSH_PUBLIC_KEY: "" },
+    { WEB_PUSH_PUBLIC_KEY: key + "=" },
+    { WEB_CHECK_URL: "" },
+    { WEB_CHECK_URL: "http://portal.example" },
+    { WEB_CHECK_URL: "https://portal.example/path" },
+  ]) {
+    assert.notEqual(f.run({ ...env, ...invalid }).status, 0);
+  }
+  assert.deepEqual(readFileSync(f.runtimePath), initial);
+  const result = f.run(env);
+  assert.equal(result.status, 0, result.stderr);
+  const runtime = JSON.parse(readFileSync(f.runtimePath));
+  assert.equal(runtime.webPushEnabled, true);
+  assert.equal(runtime.webPushPublicKey, key);
+});
+
+test("Landing ignores Web Push settings", (t) => {
+  const f = fixture(t);
+  assert.equal(f.run({ WEB_PUSH_ENABLED: "true" }).status, 0);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(f.dist, "runtime/landing-config.json"))),
+    {
+      version: 1,
+      legalApiBaseUrl: "https://api.example",
+    },
+  );
 });
