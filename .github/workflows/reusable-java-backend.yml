@@ -166,25 +166,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 1) Write to ~/.gradle
-          mkdir -p ~/.gradle
-          {
-            echo "gpr.user=${GPR_USER}"
-            echo "gpr.key=${GPR_TOKEN}"
-          } > ~/.gradle/gradle.properties
-
-          # 2) If GRADLE_USER_HOME is set, write there too
-          if [ -n "${GRADLE_USER_HOME:-}" ]; then
-            mkdir -p "${GRADLE_USER_HOME}"
-            cp ~/.gradle/gradle.properties "${GRADLE_USER_HOME}/gradle.properties"
-            echo "Wrote gradle.properties to '$GRADLE_USER_HOME=${GRADLE_USER_HOME}'"
-          else
-            echo "GRADLE_USER_HOME not set; using ~/.gradle"
-          fi
-        env:
-          # 3) Belt-and-suspenders: expose as Gradle project properties via env
-          ORG_GRADLE_PROJECT_gpr_user: ${{ secrets.GPR_USER }}
-          ORG_GRADLE_PROJECT_gpr_key: ${{ secrets.GPR_TOKEN }}
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          umask 077
+          mkdir -p "$gradle_home"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_USER" "$GPR_TOKEN" > "$gradle_home/gradle.properties"
 
       - name: Run quality suite
         working-directory: code
@@ -229,25 +214,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 1) Write to ~/.gradle
-          mkdir -p ~/.gradle
-          {
-            echo "gpr.user=${GPR_USER}"
-            echo "gpr.key=${GPR_TOKEN}"
-          } > ~/.gradle/gradle.properties
-
-          # 2) If GRADLE_USER_HOME is set, write there too
-          if [ -n "${GRADLE_USER_HOME:-}" ]; then
-            mkdir -p "${GRADLE_USER_HOME}"
-            cp ~/.gradle/gradle.properties "${GRADLE_USER_HOME}/gradle.properties"
-            echo "Wrote gradle.properties to \$GRADLE_USER_HOME=${GRADLE_USER_HOME}"
-          else
-            echo "GRADLE_USER_HOME not set; using ~/.gradle"
-          fi
-        env:
-          # 3) Belt-and-suspenders: expose as Gradle project properties via env
-          ORG_GRADLE_PROJECT_gpr_user: ${{ secrets.GPR_USER }}
-          ORG_GRADLE_PROJECT_gpr_key: ${{ secrets.GPR_TOKEN }}
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          umask 077
+          mkdir -p "$gradle_home"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_USER" "$GPR_TOKEN" > "$gradle_home/gradle.properties"
 
 
       - name: Run unit tests
@@ -316,25 +286,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 1) Write to ~/.gradle
-          mkdir -p ~/.gradle
-          {
-            echo "gpr.user=${GPR_USER}"
-            echo "gpr.key=${GPR_TOKEN}"
-          } > ~/.gradle/gradle.properties
-
-          # 2) If GRADLE_USER_HOME is set, write there too
-          if [ -n "${GRADLE_USER_HOME:-}" ]; then
-            mkdir -p "${GRADLE_USER_HOME}"
-            cp ~/.gradle/gradle.properties "${GRADLE_USER_HOME}/gradle.properties"
-            echo "Wrote gradle.properties to \$GRADLE_USER_HOME=${GRADLE_USER_HOME}"
-          else
-            echo "GRADLE_USER_HOME not set; using ~/.gradle"
-          fi
-        env:
-          # 3) Belt-and-suspenders: expose as Gradle project properties via env
-          ORG_GRADLE_PROJECT_gpr_user: ${{ secrets.GPR_USER }}
-          ORG_GRADLE_PROJECT_gpr_key: ${{ secrets.GPR_TOKEN }}
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          umask 077
+          mkdir -p "$gradle_home"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_USER" "$GPR_TOKEN" > "$gradle_home/gradle.properties"
 
 
       - name: Start integration environment
@@ -547,25 +502,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # 1) Write to ~/.gradle
-          mkdir -p ~/.gradle
-          {
-            echo "gpr.user=${GPR_USER}"
-            echo "gpr.key=${GPR_TOKEN}"
-          } > ~/.gradle/gradle.properties
-
-          # 2) If GRADLE_USER_HOME is set, write there too
-          if [ -n "${GRADLE_USER_HOME:-}" ]; then
-            mkdir -p "${GRADLE_USER_HOME}"
-            cp ~/.gradle/gradle.properties "${GRADLE_USER_HOME}/gradle.properties"
-            echo "Wrote gradle.properties to \$GRADLE_USER_HOME=${GRADLE_USER_HOME}"
-          else
-            echo "GRADLE_USER_HOME not set; using ~/.gradle"
-          fi
-        env:
-          # 3) Belt-and-suspenders: expose as Gradle project properties via env
-          ORG_GRADLE_PROJECT_gpr_user: ${{ secrets.GPR_USER }}
-          ORG_GRADLE_PROJECT_gpr_key: ${{ secrets.GPR_TOKEN }}
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          umask 077
+          mkdir -p "$gradle_home"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_USER" "$GPR_TOKEN" > "$gradle_home/gradle.properties"
 
 
       # Fallback resolver in case released_version is empty for any reason
