@@ -52,6 +52,22 @@ on:
         description: "Image build and publication mode: jib or aot"
         type: string
         default: "jib"
+      gradle-build-cache:
+        description: "Use the Gradle Actions build cache for quality and test jobs"
+        type: boolean
+        default: false
+      require-tests:
+        description: "Fail if either suite has no executed tests in its Gradle JUnit reports"
+        type: boolean
+        default: false
+      integration-gradle-properties:
+        description: "Optional newline separated Gradle project properties for integration tests"
+        type: string
+        default: ""
+      integration-metrics-path:
+        description: "Optional path to one integration metrics file under code/**/build/reports/"
+        type: string
+        default: ""
       java-version:
         description: "Temurin Java version"
         type: string
@@ -134,11 +150,17 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ inputs.java-version }}
-          cache: gradle
+          cache: ${{ !inputs.gradle-build-cache && 'gradle' || '' }}
           cache-dependency-path: |
             code/**/*.gradle*
             code/**/gradle.properties
             code/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Gradle build cache
+        if: inputs.gradle-build-cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Configure Gradle credentials (GitHub Packages via PAT)
         shell: bash
@@ -191,11 +213,17 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ inputs.java-version }}
-          cache: gradle
+          cache: ${{ !inputs.gradle-build-cache && 'gradle' || '' }}
           cache-dependency-path: |
             code/**/*.gradle*
             code/**/gradle.properties
             code/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Gradle build cache
+        if: inputs.gradle-build-cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Configure Gradle credentials (GitHub Packages via PAT)
         shell: bash
@@ -224,9 +252,20 @@ jobs:
 
       - name: Run unit tests
         working-directory: code
-        run: ../.wendara-ci-actions/scripts/java/run-java-unit-tests.sh
+        run: |
+          if [ "${{ inputs.gradle-build-cache }}" = true ]; then
+            ./gradlew test --tests '*Test' jacocoTestReport --build-cache --parallel --configuration-cache
+          else
+            ../.wendara-ci-actions/scripts/java/run-java-unit-tests.sh
+          fi
+
+      - name: Verify unit test results
+        if: inputs.require-tests
+        working-directory: code
+        run: bash ../.wendara-ci-actions/scripts/java/verify-java-test-results.sh test
 
       - name: Generate JaCoCo report
+        if: ${{ !inputs.gradle-build-cache }}
         working-directory: code
         run: ./gradlew jacocoTestReport --build-cache --parallel --configuration-cache
 
@@ -261,11 +300,17 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ inputs.java-version }}
-          cache: gradle
+          cache: ${{ !inputs.gradle-build-cache && 'gradle' || '' }}
           cache-dependency-path: |
             code/**/*.gradle*
             code/**/gradle.properties
             code/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Gradle build cache
+        if: inputs.gradle-build-cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Configure Gradle credentials (GitHub Packages via PAT)
         shell: bash
@@ -300,7 +345,44 @@ jobs:
 
       - name: Run integration tests
         working-directory: code
+        env:
+          JAVA_INTEGRATION_GRADLE_PROPERTIES: ${{ inputs.integration-gradle-properties }}
         run: ../.wendara-ci-actions/scripts/java/run-java-integration-tests.sh
+
+      - name: Verify integration test results
+        if: inputs.require-tests
+        working-directory: code
+        run: bash ../.wendara-ci-actions/scripts/java/verify-java-test-results.sh integrationTest
+
+      - name: Validate integration metrics path
+        id: integration-metrics
+        if: always() && inputs.integration-metrics-path != ''
+        shell: bash
+        env:
+          METRICS_PATH: ${{ inputs.integration-metrics-path }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$METRICS_PATH" =~ ^code/([a-zA-Z0-9_-]+/)*build/reports/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*$ ]]; then
+            echo "::error::Expected a single metrics file under code/**/build/reports/."
+            exit 1
+          fi
+          if [[ ! -f "$METRICS_PATH" ]]; then
+            echo "::warning::Integration metrics file not found."
+            exit 0
+          fi
+          if [[ "$(realpath "$METRICS_PATH")" != "$(pwd -P)/$METRICS_PATH" ]]; then
+            echo "::error::Integration metrics paths must not contain symbolic links."
+            exit 1
+          fi
+          echo "path=$METRICS_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload integration metrics
+        if: always() && steps.integration-metrics.outputs.path != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-test-metrics
+          path: ${{ steps.integration-metrics.outputs.path }}
+          if-no-files-found: warn
 
       - name: Upload integration test reports
         if: failure()

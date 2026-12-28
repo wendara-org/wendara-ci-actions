@@ -258,11 +258,46 @@ The quality gate job is now kept separate from unit and integration tests, so th
 
 | Name | Type | Required | Description |
 |---|---|---|---|
+| `gradle-build-cache` | boolean | no | Enable Gradle Actions build caching for quality and test jobs. Defaults to `false`. |
+| `require-tests` | boolean | no | Require at least one non-skipped JUnit test case in each suite. Defaults to `false` for projects with optional suites. |
+| `integration-gradle-properties` | string | no | Newline separated non-secret `name=value` Gradle properties passed to integration tests. |
+| `integration-metrics-path` | string | no | Path to one metrics file under `code/**/build/reports/`. Empty by default. |
 | `java-version` | string | no | Temurin version, default `21`. |
 | `image-build-mode` | string | no | `jib` (default) or `aot`. AOT invokes `:boot:aotDockerBuild` for verification and `:boot:aotPublish` for publication. |
 | `ci-actions-ref` | string | no | Revision of shared scripts, default `main`. |
 | `release-channel` | string | ✅        | `develop` or `main`. Controls version flavor, Docker publishing, and sync. |
 | `package-name`    | string | ✅        | GHCR package name (e.g. `wendara-backend`). Used for Docker and cleanup.   |
+
+**Optional Gradle caching and integration measurements**
+
+Set `gradle-build-cache: true` to use Gradle Actions caching in quality and
+test jobs. Cache reuse depends on GitHub branch scope and Gradle task cacheability.
+The first run can be cold. Cache writes consume GitHub cache storage.
+
+Set `require-tests: true` for projects that require both suites. The check uses
+Python 3 to read Gradle JUnit XML under `build/test-results/` in each module.
+For fresh execution on every run, disable caching and up-to-date reuse of
+Gradle `Test` tasks in the caller's CI configuration.
+
+For a backend that supports context metrics, pass properties such as
+
+```yaml
+with:
+  gradle-build-cache: true
+  integration-gradle-properties: |
+    itContextCacheMetrics=true
+    itContextCacheSize=8
+  integration-metrics-path: code/boot/build/reports/it-context-cache.log
+```
+
+Use a literal repository-relative path with letters, digits, hyphens or underscores
+in directory names. The filename may also contain dots between name segments.
+Globs, parent traversal and symbolic links are rejected.
+
+Metrics are uploaded as `integration-test-metrics`. Do not pass credentials or
+other secrets as Gradle properties or include them in the artifact. The caller
+must implement the properties and produce the file. Leave metrics disabled for
+normal runs. Compare elapsed time and memory on the same revision when measuring.
 
 **Secrets**
 
