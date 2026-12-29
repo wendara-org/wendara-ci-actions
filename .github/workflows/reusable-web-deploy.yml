@@ -206,14 +206,37 @@ jobs:
         run: |
           set -euo pipefail
           origin="${WEB_CHECK_URL%/}"
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
-            -H 'Cache-Control: no-cache' "$origin/runtime-config.json?check=$GITHUB_RUN_ID" -o .web-runtime-check.json
           node --input-type=module <<'JS'
           import { readFileSync } from "node:fs";
-          const config = JSON.parse(readFileSync(".web-runtime-check.json", "utf8"));
+          import { setTimeout as delay } from "node:timers/promises";
+
           const expected = JSON.parse(readFileSync(".web-dist/runtime-config.json", "utf8"));
-          if (config.webPushEnabled !== expected.webPushEnabled || config.webPushPublicKey !== expected.webPushPublicKey)
-            throw new Error("Published Web Push configuration does not match the deployment");
+          const origin = process.env.WEB_CHECK_URL.replace(/\/$/, "");
+          const fields = ["webPushEnabled", "webPushPublicKey"];
+          // Cloudflare can briefly serve the previous configuration after publication.
+          for (let attempt = 1; attempt <= 6; attempt++) {
+            const url = `${origin}/runtime-config.json?check=${process.env.GITHUB_RUN_ID}-${attempt}`;
+            let failure;
+            try {
+              const response = await fetch(url, {
+                headers: { "Cache-Control": "no-cache" },
+                signal: AbortSignal.timeout(10000),
+              });
+              if (!response.ok) {
+                failure = `HTTP ${response.status}`;
+              } else {
+                const config = await response.json();
+                const mismatches = fields.filter(field => config?.[field] !== expected[field]);
+                if (!mismatches.length) break;
+                failure = `Mismatched fields: ${mismatches.join(", ")}`;
+              }
+            } catch {
+              failure = "Unable to read published runtime configuration";
+            }
+            if (attempt === 6) throw new Error(failure);
+            console.warn(`Web Push check ${attempt}/6 failed: ${failure}. Retrying in 3 seconds.`);
+            await delay(3000);
+          }
           JS
           if [[ ! -f .web-dist/push-worker.js ]]; then exit 0; fi
           content_type=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 \
