@@ -3,10 +3,15 @@ name: Reusable · Verify All Contracts
 on:
   workflow_call:
     inputs:
+      ci-actions-ref:
+        description: "Revision of wendara-ci-actions helper scripts"
+        type: string
+        required: false
+        default: "main"
       node_version:
         description: "Node version"
         required: false
-        default: "24"
+        default: "26"
         type: string
 
 permissions:
@@ -30,7 +35,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Setup Node
         uses: actions/setup-node@v6

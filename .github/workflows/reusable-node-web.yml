@@ -3,6 +3,11 @@ name: Reusable Node Web CI
 on:
   workflow_call:
     inputs:
+      ci-actions-ref:
+        description: "Revision of wendara-ci-actions helper scripts"
+        type: string
+        required: false
+        default: "main"
       release-channel:
         description: "Which channel is being built (develop or main). Empty disables release metadata."
         required: false
@@ -11,7 +16,7 @@ on:
       node-version:
         description: "Node version to use"
         required: false
-        default: "24"
+        default: "26"
         type: string
       working-directory:
         description: "Working directory where package.json lives"
@@ -247,7 +252,7 @@ jobs:
           token: ${{ secrets.CI_ACTIONS_READ_TOKEN || github.token }}
           persist-credentials: false
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -378,7 +383,7 @@ jobs:
           token: ${{ secrets.CI_ACTIONS_READ_TOKEN || github.token }}
           persist-credentials: false
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -511,7 +516,7 @@ jobs:
           token: ${{ secrets.CI_ACTIONS_READ_TOKEN || github.token }}
           persist-credentials: false
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts

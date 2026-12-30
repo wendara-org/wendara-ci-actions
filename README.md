@@ -132,7 +132,7 @@ sync PR.
 | Name                  | Type    | Default | Description                                                      |
 |-----------------------|---------|---------|------------------------------------------------------------------|
 | `java_version`        | string  | `21`    | Java toolchain for Gradle tasks.                                 |
-| `node_version`        | string  | `22`    | Node.js version for Redoc build, lint tools.                     |
+| `node_version`        | string  | `26`    | Node.js version for Redoc build, lint tools.                     |
 | `run_redoc`           | boolean | `true`  | Build Redoc HTML previews.                                       |
 | `publish_enabled`     | boolean | `false` | If true, publishes artifacts (set to `true` on `push`, not PR).  |
 | `require_listed_only` | boolean | `true`  | If true, only APIs listed in root `metadata.yml` are considered. |
@@ -181,7 +181,7 @@ jobs:
     uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-api-contracts.yml@main
     with:
       java_version: "21"
-      node_version: "24"
+      node_version: "26"
       run_redoc: true
       publish_enabled: ${{ github.event_name == 'push' }}
       require_listed_only: true
@@ -228,7 +228,7 @@ jobs:
   verify:
     uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-verify-contracts.yml@main
     with:
-      node_version: "24"
+      node_version: "26"
 ```
 
 ---
@@ -470,7 +470,7 @@ reuse its asset names. DEV prerelease cleanup still applies, so keep a sufficien
 | Input | Default | Purpose |
 |---|---|---|
 | `release-channel` | empty | `develop` or `main`; empty disables releases |
-| `node-version` | `24` | Node runtime |
+| `node-version` | `26` | Node runtime |
 | `working-directory` | `.` | Caller application directory |
 | `dist-directory` | `dist` | Public build output |
 | `keep-prereleases` | `10` | Retained DEV prereleases |
@@ -643,7 +643,7 @@ tests, should use a dedicated workflow instead of an optional no-op job.
 | Name                | Type   | Default | Description                                  |
 |---------------------|--------|---------|----------------------------------------------|
 | `release-channel`   | string |         | `develop` or `main`. Empty disables release. |
-| `node-version`      | string | `24`    | Node.js version for setup.                   |
+| `node-version`      | string | `26`    | Node.js version for setup.                   |
 | `working-directory` | string | `.`     | Directory where `package.json` lives.        |
 | `keep-prereleases`  | number | `10`    | How many prereleases to keep on develop.     |
 
@@ -697,7 +697,7 @@ jobs:
   mobile:
     uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-node-mobile.yml@main
     with:
-      node-version: "24"
+      node-version: "26"
       working-directory: "."
       release-channel: ${{ github.event_name == 'push' && github.ref_name || '' }}
     secrets:
@@ -937,7 +937,7 @@ env:
 * Changelog under `docs/CHANGELOG.md`.
 * `package.json` (and optional `.releaserc*.json`) at the **repo root** (siblings of `code/` and `docs/`).
 
-**Branch behavior (semantic-release at repo root, Node 24):**
+**Branch behavior (semantic-release at repo root, Node 26):**
 
 * **develop** → computes a **pre-release** (e.g., `v1.2.0-develop.1`).
   ➜ Does **not** modify `code/gradle.properties` or `docs/CHANGELOG.md`.
@@ -1023,6 +1023,30 @@ reviewers can inspect docs without running anything locally.
 | `wendara-mobile`          | `mobile-build.yml`           |
 
 Use `@main` while iterating, and switch to tag or SHA for production stability.
+
+The eight Node workflows use major version `"26"`. Web and Mobile CI accept `node-version` and both contract
+checks accept `node_version`. Set the corresponding input to `"24"` for a compatibility run.
+Backend release, Mobile manual build, manual API release and Web deploy use Node 26 directly.
+
+To test a candidate, use its full commit SHA in both `uses` and `ci-actions-ref`. The latter selects the
+shared scripts and defaults to `main` for Web and Mobile CI, both contract checks, Backend CI, manual API
+release and Web deploy. Mobile manual build does not check out shared scripts.
+
+```yaml
+jobs:
+  ci:
+    uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-node-web.yml@<SHA>
+    with:
+      ci-actions-ref: "<SHA>"
+      node-version: "26"
+      release-channel: ""
+    secrets: inherit
+```
+
+Run the checks on a pull request with deploy jobs disabled. For API contracts, set `publish_enabled: false`
+and change a spec to exercise validation and Redoc. Record the resolved Node and npm versions for each run.
+Test release preparation separately in an isolated repository with fixture tags and no publishing credentials.
+
 
 ---
 

@@ -394,7 +394,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: "26"
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -404,7 +404,6 @@ jobs:
           # Use the public npm registry by default
           echo "registry=https://registry.npmjs.org/" > .npmrc.ci
           echo "Using this CI npmrc:"
-          cat .npmrc.ci
 
       # Install using the lockfile and our CI-only npmrc (prevents 401s from bad project .npmrc)
       - name: Install dependencies (lockfile-respecting)
