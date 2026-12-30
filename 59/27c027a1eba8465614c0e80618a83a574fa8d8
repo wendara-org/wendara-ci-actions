@@ -1,0 +1,30 @@
+.github/workflows/mobile-build.yml
+  h_4989a4ea7464a4 91
+.github/workflows/reusable-api-contracts.yml
+  h_4989a4ea7464a4 11,54-58,67,126,262,356,577
+.github/workflows/reusable-java-backend.yml
+  h_4989a4ea7464a4 397
+.github/workflows/reusable-manual-api-release.yml
+  h_4989a4ea7464a4 29-33,130,265
+.github/workflows/reusable-node-mobile.yml
+  h_4989a4ea7464a4 6-10,18,76,123,171,225,366
+.github/workflows/reusable-node-web.yml
+  h_4989a4ea7464a4 6-10,19,255,386,519
+.github/workflows/reusable-verify-contracts.yml
+  h_4989a4ea7464a4 6-10,14,38
+.github/workflows/reusable-web-deploy.yml
+  h_4989a4ea7464a4 6-10,113,121
+README.md
+  h_4989a4ea7464a4 135,184,231,473,646,700,940,1027-1050
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5927c027a1eba8465614c0e80618a83a574fa8d8",
+  "prompts": {},
+  "humans": {
+    "h_4989a4ea7464a4": {
+      "author": "Gaston Javier Carmona <gastonjc@ext.inditex.com>"
+    }
+  }
+}
