@@ -1,0 +1,31 @@
+.github/workflows/reusable-java-backend.yml
+  s_e657b79e9bdb00::t_c624c550bdc952 79-83,408,416,424-430,455,459-465
+.github/workflows/reusable-node-mobile.yml
+  s_e657b79e9bdb00::t_b9489bf5394b33 11-15,243,254,259-265,289-295
+.github/workflows/reusable-node-web.yml
+  s_e657b79e9bdb00::t_b14b29be0ba62c 11-15,404,415,420-426,448-454
+README.md
+  s_e657b79e9bdb00::t_f6230121e589f1 268,474,648,945,1053-1083
+scripts/release/package-lock.json
+  s_e657b79e9bdb00::t_3de616f66b0335 1-2160
+scripts/release/package.json
+  s_e657b79e9bdb00::t_b4a62b2692f680 1-19
+scripts/release/release.mjs
+  s_e657b79e9bdb00::t_09066123fc704b 1-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a9e6158e7eb78a923cf712f05149da63664bf20e",
+  "prompts": {},
+  "sessions": {
+    "s_e657b79e9bdb00": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c8b1-3d8b-7a70-9132-1e418af7c668",
+        "model": "unknown"
+      },
+      "human_author": "Gaston Javier Carmona <gastonjc@ext.inditex.com>"
+    }
+  }
+}
