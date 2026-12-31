@@ -448,7 +448,7 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ inputs.shared-release }}" == "true" ]]; then
-            node "$GITHUB_WORKSPACE/.wendara-ci-actions/scripts/release/release.mjs" node
+            node .wendara-ci-actions/scripts/release/release.mjs node
           else
             npm run release
           fi
