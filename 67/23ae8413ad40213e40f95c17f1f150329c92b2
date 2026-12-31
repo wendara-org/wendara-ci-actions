@@ -1,0 +1,18 @@
+.github/workflows/reusable-api-contracts.yml
+  h_4989a4ea7464a4 10,62
+.github/workflows/reusable-manual-api-release.yml
+  h_4989a4ea7464a4 217-223
+README.md
+  h_4989a4ea7464a4 134,765
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6723ae8413ad40213e40f95c17f1f150329c92b2",
+  "prompts": {},
+  "humans": {
+    "h_4989a4ea7464a4": {
+      "author": "Gaston Javier Carmona <gastonjc@ext.inditex.com>"
+    }
+  }
+}
