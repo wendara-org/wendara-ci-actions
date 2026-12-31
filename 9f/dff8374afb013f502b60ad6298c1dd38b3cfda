@@ -1,0 +1,23 @@
+.github/workflows/reusable-java-backend.yml
+  s_e657b79e9bdb00::t_4e40793b00bab5 462
+.github/workflows/reusable-node-mobile.yml
+  s_e657b79e9bdb00::t_f6a59c367ba6df 292
+.github/workflows/reusable-node-web.yml
+  s_e657b79e9bdb00::t_9751e49eaed2e1 451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9fdff8374afb013f502b60ad6298c1dd38b3cfda",
+  "prompts": {},
+  "sessions": {
+    "s_e657b79e9bdb00": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c8b1-3d8b-7a70-9132-1e418af7c668",
+        "model": "unknown"
+      },
+      "human_author": "Gaston Javier Carmona <gastonjc@ext.inditex.com>"
+    }
+  }
+}
