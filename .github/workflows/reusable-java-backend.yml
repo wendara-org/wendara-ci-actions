@@ -76,6 +76,11 @@ on:
         description: "Revision of shared workflow scripts"
         type: string
         default: "main"
+      shared-release:
+        description: "Use the audited shared release package instead of the local npm release script"
+        type: boolean
+        required: false
+        default: false
       release-channel:
         description: "Which channel is being built (develop or main)"
         required: true
@@ -400,6 +405,7 @@ jobs:
 
       # Create an isolated npm config so we don't rely on (or break because of) a repo .npmrc
       - name: Prepare npm userconfig for CI
+        if: ${{ !inputs.shared-release }}
         run: |
           # Use the public npm registry by default
           echo "registry=https://registry.npmjs.org/" > .npmrc.ci
@@ -407,12 +413,20 @@ jobs:
 
       # Install using the lockfile and our CI-only npmrc (prevents 401s from bad project .npmrc)
       - name: Install dependencies (lockfile-respecting)
+        if: ${{ !inputs.shared-release }}
         run: npm ci
         env:
           NPM_CONFIG_USERCONFIG: .npmrc.ci
           # This is only needed if you pull private packages (GH Packages).
           # For public npm only, it will be ignored.
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install and audit shared release dependencies
+        if: inputs.shared-release
+        working-directory: .wendara-ci-actions/scripts/release
+        run: |
+          npm ci --ignore-scripts --include=dev --include=optional --include=peer
+          npm audit --audit-level=low --include=dev --include=optional --include=peer
 
       - name: Configure Git identity (bot)
         run: |
@@ -438,11 +452,17 @@ jobs:
           echo "PRE_VERSION=${PRE_V}" >> "$GITHUB_ENV"
           echo "🔎 PRE_VERSION=${PRE_V}"
 
-      - name: Run semantic-release (single config in package.json)
+      - name: Run semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH_NAME: ${{ github.ref_name }}   # used by @semantic-release/exec prepareCmd
-        run: npm run release
+        shell: bash
+        run: |
+          if [[ "${{ inputs.shared-release }}" == "true" ]]; then
+            node "$GITHUB_WORKSPACE/.wendara-ci-actions/scripts/release/release.mjs" backend
+          else
+            npm run release
+          fi
 
       # POST: re-resolve version AFTER semantic-release and decide if we published
       - name: Post-capture version & set outputs

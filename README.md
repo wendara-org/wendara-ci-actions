@@ -265,6 +265,7 @@ The quality gate job is now kept separate from unit and integration tests, so th
 | `java-version` | string | no | Temurin version, default `21`. |
 | `image-build-mode` | string | no | `jib` (default) or `aot`. AOT invokes `:boot:aotDockerBuild` for verification and `:boot:aotPublish` for publication. |
 | `ci-actions-ref` | string | no | Revision of shared scripts, default `main`. |
+| `shared-release` | boolean | no | Use the shared Backend release package. Default `false`. |
 | `release-channel` | string | ✅        | `develop` or `main`. Controls version flavor, Docker publishing, and sync. |
 | `package-name`    | string | ✅        | GHCR package name (e.g. `wendara-backend`). Used for Docker and cleanup.   |
 
@@ -470,6 +471,7 @@ reuse its asset names. DEV prerelease cleanup still applies, so keep a sufficien
 | Input | Default | Purpose |
 |---|---|---|
 | `release-channel` | empty | `develop` or `main`; empty disables releases |
+| `shared-release` | `false` | Use the shared Node release package. |
 | `node-version` | `26` | Node runtime |
 | `working-directory` | `.` | Caller application directory |
 | `dist-directory` | `dist` | Public build output |
@@ -643,6 +645,7 @@ tests, should use a dedicated workflow instead of an optional no-op job.
 | Name                | Type   | Default | Description                                  |
 |---------------------|--------|---------|----------------------------------------------|
 | `release-channel`   | string |         | `develop` or `main`. Empty disables release. |
+| `shared-release`    | boolean | `false` | Use the shared Node release package. |
 | `node-version`      | string | `26`    | Node.js version for setup.                   |
 | `working-directory` | string | `.`     | Directory where `package.json` lives.        |
 | `keep-prereleases`  | number | `10`    | How many prereleases to keep on develop.     |
@@ -939,7 +942,7 @@ env:
 
 **Branch behavior (semantic-release at repo root, Node 26):**
 
-* **develop** → computes a **pre-release** (e.g., `v1.2.0-develop.1`).
+* **develop** → computes a **pre-release** (e.g., `v1.2.0-SNAPSHOT.1`).
   ➜ Does **not** modify `code/gradle.properties` or `docs/CHANGELOG.md`.
   ➜ Publishes a GitHub pre-release (tag only, no changelog commit).
 * **main** → computes a **stable** release (e.g., `v1.2.0`).
@@ -1046,6 +1049,37 @@ jobs:
 Run the checks on a pull request with deploy jobs disabled. For API contracts, set `publish_enabled: false`
 and change a spec to exercise validation and Redoc. Record the resolved Node and npm versions for each run.
 Test release preparation separately in an isolated repository with fixture tags and no publishing credentials.
+
+### Shared Semantic Release
+
+Web, Landing, Mobile and Backend continue to use `npm run release` by default. To migrate a consumer,
+set `shared-release: true` in its reusable workflow call. Use Node 26.13 or newer. The release job installs
+the lockfile in `.wendara-ci-actions/scripts/release`, audits the complete dependency tree and stops on
+any reported vulnerability before running the script from the project root.
+
+| Profile | develop | main |
+| --- | --- | --- |
+| `node` (Web, Landing, Mobile) | `vX.Y.Z-develop.N`, both package manifests | `vX.Y.Z`, both manifests and Prettier-formatted changelog |
+| `backend` | `vX.Y.Z-SNAPSHOT.N`, GitHub notes only | `vX.Y.Z`, Gradle version and changelog |
+
+Both profiles generate GitHub release notes. The Node profile updates `package.json` and
+`package-lock.json` without publishing an npm package. API Definitions retains its per-contract
+release and oasdiff changelog.
+
+For a local rehearsal, use a disposable Git repository with a local `file://` origin, both branches
+and a baseline tag. Check out the shared scripts at the candidate SHA and run from the project root.
+
+```bash
+cd .wendara-ci-actions/scripts/release
+npm ci --ignore-scripts --include=dev --include=optional --include=peer
+npm audit --audit-level=low --include=dev --include=optional --include=peer
+cd ../../..
+node .wendara-ci-actions/scripts/release/release.mjs node --dry-run
+```
+
+Repeat with `backend` and on both branches. Dry runs calculate versions and notes, skipping preparation
+and GitHub publishing. Verify the preparation step separately before removing a consumer's local release
+dependencies and scripts. Keep the local release command available until the shared path is validated.
 
 
 ---
