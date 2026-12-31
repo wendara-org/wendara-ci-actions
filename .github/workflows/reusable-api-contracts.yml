@@ -8,7 +8,7 @@
 #
 # Inputs (set by the caller workflow):
 #   - java_version: string (default "21")         -> Java toolchain for Gradle tasks (Maven publishing)
-#   - node_version: string (default "22")         -> Node.js version for Redoc/linters + npm publishing
+#   - node_version: string (default "26")         -> Node.js version for Redoc/linters + npm publishing
 #   - run_redoc: boolean (default true)           -> Build Redoc previews if true
 #   - publish_enabled: boolean (default false)    -> Publish artifacts if true (use on push, not on PR)
 #   - require_listed_only: boolean (default true) -> If true, only APIs present in root metadata.yml are eligible
@@ -51,6 +51,11 @@ name: Reusable · API Contracts
 on:
   workflow_call:
     inputs:
+      ci-actions-ref:
+        description: "Revision of wendara-ci-actions helper scripts"
+        type: string
+        required: false
+        default: "main"
       java_version:
         description: "Java version for Gradle"
         required: false
@@ -59,7 +64,7 @@ on:
       node_version:
         description: "Node version for Redoc/linters"
         required: false
-        default: "24"
+        default: "26"
         type: string
       run_redoc:
         description: "Generate Redoc HTML previews"
@@ -118,7 +123,7 @@ jobs:
 
       - name: List changed files (specs + per-API metadata + root metadata + redoc config)
         id: changed
-        uses: tj-actions/changed-files@v44
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
         with:
           files: |
             apis/*/*/*/openapi.yaml
@@ -254,7 +259,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -348,7 +353,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -569,7 +574,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts

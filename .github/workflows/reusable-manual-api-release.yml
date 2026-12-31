@@ -26,6 +26,11 @@ name: Reusable · Manual API Release (Backfill)
 on:
   workflow_call:
     inputs:
+      ci-actions-ref:
+        description: "Revision of wendara-ci-actions helper scripts"
+        type: string
+        required: false
+        default: "main"
       api_id:
         description: "API id as in root metadata.yml (e.g., auth)"
         required: true
@@ -122,7 +127,7 @@ jobs:
         with:
           repository: wendara-org/wendara-ci-actions
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref || 'main' }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -257,7 +262,7 @@ jobs:
         if: env.TARGET == 'npm' || env.TARGET == 'both'
         uses: actions/setup-node@v6
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@wendara-org"
 

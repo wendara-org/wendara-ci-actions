@@ -3,6 +3,16 @@ name: Reusable Node Web CI
 on:
   workflow_call:
     inputs:
+      ci-actions-ref:
+        description: "Revision of wendara-ci-actions helper scripts"
+        type: string
+        required: false
+        default: "main"
+      shared-release:
+        description: "Use the audited shared release package instead of the local npm release script"
+        type: boolean
+        required: false
+        default: false
       release-channel:
         description: "Which channel is being built (develop or main). Empty disables release metadata."
         required: false
@@ -11,7 +21,7 @@ on:
       node-version:
         description: "Node version to use"
         required: false
-        default: "24"
+        default: "26"
         type: string
       working-directory:
         description: "Working directory where package.json lives"
@@ -247,7 +257,7 @@ jobs:
           token: ${{ secrets.CI_ACTIONS_READ_TOKEN || github.token }}
           persist-credentials: false
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -378,7 +388,7 @@ jobs:
           token: ${{ secrets.CI_ACTIONS_READ_TOKEN || github.token }}
           persist-credentials: false
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
@@ -391,6 +401,7 @@ jobs:
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
 
       - name: Prepare npm userconfig for CI
+        if: ${{ !inputs.shared-release }}
         shell: bash
         env:
           NPM_READ_TOKEN: ${{ secrets.GPR_TOKEN || secrets.GITHUB_TOKEN }}
@@ -401,9 +412,17 @@ jobs:
           echo "//npm.pkg.github.com/:_authToken=${NPM_READ_TOKEN}" >> .npmrc.ci
 
       - name: Install dependencies
+        if: ${{ !inputs.shared-release }}
         run: npm ci
         env:
           NPM_CONFIG_USERCONFIG: ${{ inputs.working-directory }}/.npmrc.ci
+
+      - name: Install and audit shared release dependencies
+        if: inputs.shared-release
+        working-directory: .wendara-ci-actions/scripts/release
+        run: |
+          npm ci --ignore-scripts --include=dev --include=optional --include=peer
+          npm audit --audit-level=low --include=dev --include=optional --include=peer
 
       - name: Configure Git identity
         run: |
@@ -426,7 +445,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_CHANNEL: ${{ inputs.release-channel }}
           BRANCH_NAME: ${{ github.ref_name }}
-        run: npm run release
+        shell: bash
+        run: |
+          if [[ "${{ inputs.shared-release }}" == "true" ]]; then
+            node .wendara-ci-actions/scripts/release/release.mjs node
+          else
+            npm run release
+          fi
 
       - name: Post-capture version & set outputs
         id: post
@@ -511,7 +536,7 @@ jobs:
           token: ${{ secrets.CI_ACTIONS_READ_TOKEN || github.token }}
           persist-credentials: false
           path: .wendara-ci-actions
-          ref: main
+          ref: ${{ inputs.ci-actions-ref }}
 
       - name: Make scripts executable
         run: chmod -R +x .wendara-ci-actions/scripts
