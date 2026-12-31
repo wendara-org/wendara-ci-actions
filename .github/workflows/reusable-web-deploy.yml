@@ -122,7 +122,7 @@ jobs:
 
       - name: Download current-run release artifact
         if: inputs.artifact-name != ''
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           name: ${{ inputs.artifact-name }}
           path: .web-package

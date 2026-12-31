@@ -163,7 +163,7 @@ jobs:
 
       - name: Set up Gradle build cache
         if: inputs.gradle-build-cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: false
 
@@ -211,7 +211,7 @@ jobs:
 
       - name: Set up Gradle build cache
         if: inputs.gradle-build-cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: false
 
@@ -283,7 +283,7 @@ jobs:
 
       - name: Set up Gradle build cache
         if: inputs.gradle-build-cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: false
 
