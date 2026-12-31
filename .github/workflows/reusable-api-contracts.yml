@@ -7,7 +7,7 @@
 # syncs main → develop (push history merge if no changes, otherwise PR).
 #
 # Inputs (set by the caller workflow):
-#   - java_version: string (default "21")         -> Java toolchain for Gradle tasks (Maven publishing)
+#   - java_version: string (default "25")         -> Java toolchain for Gradle tasks (Maven publishing)
 #   - node_version: string (default "26")         -> Node.js version for Redoc/linters + npm publishing
 #   - run_redoc: boolean (default true)           -> Build Redoc previews if true
 #   - publish_enabled: boolean (default false)    -> Publish artifacts if true (use on push, not on PR)
@@ -59,7 +59,7 @@ on:
       java_version:
         description: "Java version for Gradle"
         required: false
-        default: "21"
+        default: "25"
         type: string
       node_version:
         description: "Node version for Redoc/linters"

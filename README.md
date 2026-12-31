@@ -131,7 +131,7 @@ sync PR.
 
 | Name                  | Type    | Default | Description                                                      |
 |-----------------------|---------|---------|------------------------------------------------------------------|
-| `java_version`        | string  | `21`    | Java toolchain for Gradle tasks.                                 |
+| `java_version`        | string  | `25`    | Java toolchain for Gradle tasks.                                 |
 | `node_version`        | string  | `26`    | Node.js version for Redoc build, lint tools.                     |
 | `run_redoc`           | boolean | `true`  | Build Redoc HTML previews.                                       |
 | `publish_enabled`     | boolean | `false` | If true, publishes artifacts (set to `true` on `push`, not PR).  |
@@ -180,7 +180,6 @@ jobs:
   api:
     uses: wendara-org/wendara-ci-actions/.github/workflows/reusable-api-contracts.yml@main
     with:
-      java_version: "21"
       node_version: "26"
       run_redoc: true
       publish_enabled: ${{ github.event_name == 'push' }}
@@ -763,6 +762,7 @@ its configured environment token. Never print or upload tokenized npm configurat
 ### Manual API Release (`reusable-manual-api-release.yml`)
 
 Reusable workflow for manually publishing (backfilling) API contract artifacts to GitHub Packages (Maven and npm).
+Maven publishing uses Temurin Java 25.
 Intended for cases where historical or missing releases need to be published without triggering the full automated
 pipeline.
 

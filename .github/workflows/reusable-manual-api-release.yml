@@ -214,6 +214,13 @@ jobs:
           echo "base_version=${BASE_VERSION}" >> "${GITHUB_OUTPUT}"
           echo "final_version=${FINAL_VERSION}" >> "${GITHUB_OUTPUT}"
 
+      - name: Setup Java for Maven publishing
+        if: env.TARGET == 'maven' || env.TARGET == 'both'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Publish Maven (GitHub Packages) - skip if exists
         if: env.TARGET == 'maven' || env.TARGET == 'both'
         env:
