@@ -1,0 +1,21 @@
+.github/workflows/reusable-java-backend.yml
+  s_29f62ca53a13f1::t_5ace543e71900f 483,490-492,549-567,577,780
+README.md
+  s_29f62ca53a13f1::t_1e76bef39f95d6 245,252-262,276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6e66be375940083561f0adc35e13c3ca4e7a6b77",
+  "prompts": {},
+  "sessions": {
+    "s_29f62ca53a13f1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d2d9-6b54-7d60-afdf-f4a2931a63c6",
+        "model": "unknown"
+      },
+      "human_author": "Gaston Javier Carmona <gastonjc@ext.inditex.com>"
+    }
+  }
+}
