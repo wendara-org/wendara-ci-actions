@@ -384,18 +384,6 @@ jobs:
           path: .wendara-ci-actions
           ref: ${{ inputs.ci-actions-ref }}
 
-      - name: Set up Java for AOT image verification
-        if: ${{ inputs.image-build-mode == 'aot' }}
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ inputs.java-version }}
-
-      - name: Build AOT image before semantic-release
-        if: ${{ inputs.image-build-mode == 'aot' }}
-        working-directory: code
-        run: ./gradlew :boot:aotDockerBuild --no-daemon --no-configuration-cache -PreleaseVersion=ci-aot
-
       - name: Set up Node
         uses: actions/setup-node@v6
         with:
@@ -492,14 +480,16 @@ jobs:
           fi
 
   docker:
-    name: Build & push Docker image (Jib → GHCR)
+    name: Build & push Docker image to GHCR
     runs-on: ubuntu-24.04
     needs: release
     if: ${{ success() && needs.release.outputs.published == 'true' }}
     steps:
       - name: Checkout backend
         uses: actions/checkout@v6
-        with: { fetch-depth: 0 }
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.shared-release && inputs.image-build-mode == 'aot' && format('refs/tags/v{0}', needs.release.outputs.released_version) || github.sha }}
 
       - name: Checkout ci-actions (scripts)
         uses: actions/checkout@v6
@@ -556,9 +546,25 @@ jobs:
           IMAGE_VERSION: ${{ needs.release.outputs.released_version || steps.ver.outputs.version }}
         run: |
           set -euo pipefail
-          ./gradlew :boot:aotPublish --no-daemon --no-configuration-cache \
-            "-PimageRepository=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${PACKAGE_NAME}" \
-            "-PreleaseVersion=${IMAGE_VERSION}"
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${PACKAGE_NAME}"
+          image="$repository:$IMAGE_VERSION"
+          if ! ./gradlew :boot:aotPublish --no-daemon --no-configuration-cache \
+            "-PimageRepository=$repository" "-PreleaseVersion=$IMAGE_VERSION"; then
+            if ! docker image inspect "$image" >/dev/null 2>&1; then
+              echo "::error::AOT build failed for $image"
+              exit 1
+            fi
+            echo "::warning::Retrying GHCR push with the local image $image"
+            sleep 10
+            docker push "$image"
+          fi
+
+      - name: Show image recovery instructions
+        if: failure()
+        env:
+          VERSION: ${{ needs.release.outputs.released_version }}
+        run: |
+          echo "::error::Image publication failed for $VERSION. Fix the cause and rerun the failed Docker job in this run."
 
       - name: Build & push with Jib
         if: ${{ inputs.image-build-mode == 'jib' }}
@@ -568,7 +574,7 @@ jobs:
   clean-snapshots:
     name: Clean old GHCR snapshots
     runs-on: ubuntu-24.04
-    needs: release
+    needs: [ release, docker ]
     if: ${{ success() && needs.release.outputs.published == 'true' && inputs.release-channel == 'develop' }}
     steps:
       - name: Checkout backend
@@ -771,5 +777,6 @@ jobs:
           echo "📦 Java Backend CI Summary"
           echo "Channel: ${{ inputs.release-channel }}"
           echo "Package: ghcr.io/${{ github.repository_owner }}/${{ inputs['package-name'] }}"
+          echo "Docker: ${{ needs.docker.result }}"
           echo "Published: ${{ needs.release.outputs.published }}"
           echo "Version: ${{ needs.release.outputs.released_version }}"

@@ -242,13 +242,24 @@ Consumers can opt into Java 25 and AOT publishing.
 1. Runs Java quality gates (static): `checkstyle`, `pmd` and `spotbugs`.
 2. Executes **unit tests** + **coverage** and generates **Jacoco Coverage Report**.
 3. **integration tests** brings up Docker Compose, runs ITs, and tears down.
-4. For AOT mode, builds a local verification image after quality and tests, before semantic-release on pushes to `develop` or `main`. PRs and manual CI runs do not build the AOT image.
+4. Runs release jobs only on pushes to `develop` or `main` after quality checks and tests pass.
 5. Uses **semantic-release** to resolve the version and auto-tag commits.
 6. Builds and pushes a **Docker image** with the released version using Jib by default or Gradle AOT publishing when selected.
 7. On `develop`: keeps **SNAPSHOT** Docker images.
 8. On `main`: publishes **stable** Docker images and creates a **sync PR** to `develop`.
 9. Runs an **OWASP Dependency Check** on `main` after release.
 10. Cleans up old GHCR **snapshot** images to save space.
+
+**Image recovery**
+
+When semantic-release skips a release, the Docker job is skipped. With shared release enabled,
+AOT builds from `v<released_version>`. If Gradle fails after creating the local image, the job
+retries the GHCR push once with that image. Snapshot cleanup waits for successful publication.
+
+If publication still fails, fix the cause and select **Re-run failed jobs** on the original run.
+The Docker job uses the original release outputs and rebuilds on a fresh runner. Avoid rerunning
+successful jobs. The backend's **Manual Post Release** workflow is an alternative only when the
+selected channel still resolves to the intended release version.
 11. Prints a **pipeline summary** at the end of the workflow (only on release builds).
 
 The quality gate job is now kept separate from unit and integration tests, so the three can run in parallel and only join again at `release`.
@@ -262,7 +273,7 @@ The quality gate job is now kept separate from unit and integration tests, so th
 | `integration-gradle-properties` | string | no | Newline separated non-secret `name=value` Gradle properties passed to integration tests. |
 | `integration-metrics-path` | string | no | Path to one metrics file under `code/**/build/reports/`. Empty by default. |
 | `java-version` | string | no | Temurin version, default `21`. |
-| `image-build-mode` | string | no | `jib` (default) or `aot`. AOT invokes `:boot:aotDockerBuild` for verification and `:boot:aotPublish` for publication. |
+| `image-build-mode` | string | no | `jib` (default) or `aot`. AOT invokes `:boot:aotPublish` once per new release. |
 | `ci-actions-ref` | string | no | Revision of shared scripts, default `main`. |
 | `shared-release` | boolean | no | Use the shared Backend release package. Default `false`. |
 | `release-channel` | string | ✅        | `develop` or `main`. Controls version flavor, Docker publishing, and sync. |
